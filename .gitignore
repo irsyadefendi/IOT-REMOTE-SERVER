@@ -1,0 +1,6 @@
+esp32/iot_relay_esp32/config.h
+iot_relay_esp32/config.h
+*.local.zip
+.dev.vars
+node_modules/
+.wrangler/
