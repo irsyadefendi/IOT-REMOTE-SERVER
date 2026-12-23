@@ -1,0 +1,256 @@
+========================================================================
+PANDUAN LENGKAP INSTALASI KONTROL IOT SERVER & ELEKTRONIK
+Domain   : https://iot.zetta3dofficialstore.com
+Board    : ESP32 DevKit CP2102 38-pin (ESP-WROOM-32)
+Firmware : v1.1.0 (Dynamic GPIO - tambah perangkat dari popup web)
+========================================================================
+
+CATATAN KEAMANAN:
+- Paket di repository GitHub ini sudah dibersihkan dari secret: hanya
+  berisi template "config.example.h" (tanpa DEVICE_TOKEN / password Wi-Fi).
+- JANGAN pernah commit atau upload file "config.h" yang sudah berisi
+  DEVICE_TOKEN atau WIFI_PASSWORD ke repository publik!
+- Selalu uji rangkaian tanpa listrik AC 220V dan tanpa kabel motherboard
+  terlebih dahulu (Tahap 5).
+
+------------------------------------------------------------------------
+1. ALAT & BAHAN
+------------------------------------------------------------------------
+[ ] 1x ESP32 DevKit CP2102 38-pin (chip tertulis ESP-WROOM-32)
+[ ] 1x Kabel data USB (harus kabel DATA, bukan kabel charge saja)
+[ ] 1x Modul Relay 5V (6-channel atau 8-channel; bisa ditambah s/d 14)
+[ ] 1x Adaptor 5V minimal 2A khusus untuk suplai koil modul relay
+[ ] Kabel jumper Dupont Female-Female secukupnya
+[ ] Kabel 2-pin untuk PWR_SW motherboard (Server 1 & Server 2)
+[ ] Kabel listrik AC sesuai daya beban + isolasi + box/enclosure tertutup
+[ ] (Disarankan untuk PSU PC besar) Kontaktor AC / SSR eksternal
+
+------------------------------------------------------------------------
+2. DOWNLOAD FILE & SOFTWARE YANG DIBUTUHKAN
+------------------------------------------------------------------------
+A. File Firmware ESP32 (tersedia di repository GitHub ini):
+   - Paket ZIP siap pakai:
+     iot_relay_esp32_v1.1.0.zip
+
+   - Atau ambil langsung foldernya:
+     esp32/iot_relay_esp32/
+     Isi folder:
+       1. iot_relay_esp32.ino  -> File utama (buka & upload di Arduino IDE)
+       2. config.example.h     -> Template konfigurasi (salin jadi config.h)
+
+   Cara menyiapkan di komputer (Windows / Linux / macOS):
+   1. Download / ekstrak "iot_relay_esp32_v1.1.0.zip".
+   2. Salin file "config.example.h" menjadi "config.h" di folder yang sama.
+   3. Pastikan "iot_relay_esp32.ino" dan "config.h" berada dalam SATU folder
+      bernama persis "iot_relay_esp32".
+
+B. Download Software Pendukung:
+   1. Arduino IDE 2.x (Windows / macOS / Linux):
+      https://www.arduino.cc/en/software
+
+   2. Driver USB CP2102 (khusus Windows jika port COM belum muncul):
+      https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers
+      (Pilih: "CP210x Universal Windows Driver", ekstrak, klik kanan
+       file silabser.inf -> Install.)
+
+   3. Board Package ESP32 (diinstall dari dalam Arduino IDE):
+      URL Boards Manager:
+      https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+   4. Library ArduinoJson v7.x (diinstall dari dalam Arduino IDE):
+      Cari "ArduinoJson" oleh Benoit Blanchon -> pilih versi 7.x.
+
+------------------------------------------------------------------------
+3. SET PASSWORD DASHBOARD DI CLOUDFLARE
+------------------------------------------------------------------------
+Cloudflare Worker dan domain iot.zetta3dofficialstore.com SUDAH AKTIF.
+Kamu hanya perlu mengganti password login dashboard:
+
+1. Buka Cloudflare Dashboard -> Workers & Pages -> iot-relay-control
+2. Masuk ke Settings -> Variables and Secrets
+3. Edit nilai secret "UI_TOKEN" menjadi password pilihanmu
+   (disarankan minimal 12 karakter; jangan pakai password email/akun utama)
+4. Klik Save / Deploy
+5. Tes buka di browser: https://iot.zetta3dofficialstore.com
+   Login dengan password baru.
+   Status awal "ESP32 Offline" itu normal karena ESP32 belum dinyalakan.
+
+PENTING: Pastikan nilai secret "DEVICE_TOKEN" di Cloudflare Worker sama
+persis dengan #define DEVICE_TOKEN di file config.h ESP32.
+
+------------------------------------------------------------------------
+4. SETUP ARDUINO IDE & UPLOAD FIRMWARE KE ESP32
+------------------------------------------------------------------------
+1. Install Board ESP32:
+   - Buka Arduino IDE -> File -> Preferences
+   - Pada "Additional boards manager URLs", masukkan:
+     https://espressif.github.io/arduino-esp32/package_esp32_index.json
+   - Klik OK
+   - Buka Tools -> Board -> Boards Manager
+   - Cari "esp32", install "esp32 by Espressif Systems"
+
+2. Install Library ArduinoJson:
+   - Buka Sketch -> Include Library -> Manage Libraries
+   - Cari "ArduinoJson" (oleh Benoit Blanchon)
+   - Pilih versi 7.x -> Install
+
+3. Edit file config.h (di dalam folder iot_relay_esp32):
+   - WIFI_SSID     -> Isi nama Wi-Fi 2.4 GHz (ESP32 tidak dukung 5 GHz!)
+   - WIFI_PASSWORD -> Isi password Wi-Fi
+   - API_BASE_URL  -> Sudah terisi: https://iot.zetta3dofficialstore.com
+   - DEVICE_TOKEN  -> Isi sama persis dengan secret DEVICE_TOKEN di Cloudflare Worker
+   - RELAY_ACTIVE_LOW -> true untuk modul Low Trigger (Active-LOW, disarankan);
+                      ubah ke false jika modul relay High Trigger (Active-HIGH)
+
+4. Isi ROOT_CA_PEM (Sertifikat HTTPS):
+   Jalankan perintah ini di Terminal / Git Bash / CMD (jika punya OpenSSL):
+     openssl s_client -showcerts -connect iot.zetta3dofficialstore.com:443 </dev/null
+
+   Salin blok -----BEGIN CERTIFICATE----- s/d -----END CERTIFICATE-----
+   PALING AKHIR (Root CA) ke dalam variabel ROOT_CA_PEM di config.h.
+
+   Catatan uji meja cepat:
+   Jika belum sempat mengambil Root CA saat mengetes pertama kali,
+   sementara ubah: #define USE_INSECURE_TLS true
+   Setelah berhasil, wajib kembalikan ke false dengan ROOT_CA_PEM terisi.
+
+5. Upload ke ESP32:
+   - Buka file iot_relay_esp32.ino di Arduino IDE
+   - Colok ESP32 CP2102 ke USB komputer
+   - Pilih Tools -> Board -> esp32 -> "ESP32 Dev Module"
+   - Pilih Tools -> Port -> (pilih COM / /dev/ttyUSB0 yang muncul)
+   - Klik tombol Upload (->)
+   - Jika muncul "Connecting........_____", tahan tombol BOOT di ESP32
+     sekitar 2 detik sampai proses flashing mulai berjalan.
+
+6. Cek Serial Monitor:
+   - Buka Tools -> Serial Monitor
+   - Atur baud rate ke: 115200
+   - Pastikan tampil:
+       === IoT Relay Control ESP32 v1.1.0 (Dynamic GPIO) ===
+       [WIFI] Menghubungkan ke ...
+     dan tidak ada error HTTP.
+
+------------------------------------------------------------------------
+5. UJI COBA DI MEJA (TANPA LISTRIK AC 220V & TANPA MOTHERBOARD)
+------------------------------------------------------------------------
+Hubungkan kabel tegangan rendah saja dulu:
+
+  ESP32 CP2102 38-pin  ->  Modul Relay  ->  Fungsi
+  ---------------------------------------------------------------------
+  GPIO 16              ->  IN1          ->  Listrik AC Server 1 (Latch)
+  GPIO 17              ->  IN2          ->  Tombol PWR_SW Server 1 (Pulse)
+  GPIO 18              ->  IN3          ->  Listrik AC Server 2 (Latch)
+  GPIO 19              ->  IN4          ->  Tombol PWR_SW Server 2 (Pulse)
+  GPIO 21              ->  IN5          ->  Perangkat Elektronik 1 (default)
+  GPIO 22              ->  IN6          ->  Perangkat Elektronik 2 (default)
+  GND                  ->  GND          ->  Ground bersama
+
+  Tambahan pin AMAN untuk Perangkat Elektronik baru (maks 10 total):
+  GPIO 23, GPIO 25, GPIO 26, GPIO 27, GPIO 32, GPIO 33, GPIO 4, GPIO 13
+  (Cukup klik "+ Tambah Perangkat" di popup web, lalu colok IN relay baru
+   ke pin GPIO yang dipilih — TIDAK perlu re-flash ESP32!)
+
+  PIN YANG WAJIB DIHINDARI PADA BOARD 38-PIN:
+  - GPIO 6, 7, 8, 9, 10, 11 (CLK/SD0-3/CMD) -> Flash internal! (crash)
+  - GPIO 34, 35, 36 (VP), 39 (VN)           -> Input-only!
+  - GPIO 0, 2, 5, 12, 15                    -> Strapping pin!
+  - GPIO 1 (TX0), GPIO 3 (RX0)              -> USB Serial CP2102!
+
+  CATU DAYA MODUL RELAY 5V:
+  - Jika ada jumper JD-VCC: lepas jumper, sambung adaptor 5V 2A ke
+    JD-VCC (+) dan GND (-). Hubungkan VCC logika ke pin 3V3 ESP32.
+  - Jika tidak ada JD-VCC: sambung adaptor 5V 2A ke VCC & GND modul relay,
+    dan pastikan GND adaptor tersambung ke GND ESP32.
+
+Checklist Tes Meja:
+[ ] Buka https://iot.zetta3dofficialstore.com -> badge berubah "ESP32 Online"
+[ ] Tes ON/OFF Perangkat Elektronik 1 & 2 (LED indikator IN5/IN6 ikut nyala/mati)
+[ ] Tes "Tekan Power (0.5d)" Server 1 & 2 -> relay klik 0,5 detik lalu mati
+[ ] Tes "Auto-Boot" Server 1 -> Relay 1 ON -> tunggu 5 dtk -> Relay 2 klik 0,5 dtk
+[ ] Tes "Force Off (5d)" -> relay aktif 5 detik lalu lepas
+[ ] Tes cabut-colok daya ESP32 -> tidak ada relay yang ter-trigger acak saat boot
+[ ] Tes tombol "+ Tambah Perangkat" -> muncul popup pilihan pin GPIO
+
+------------------------------------------------------------------------
+6. WIRING KE MOTHERBOARD & LISTRIK AC 220V
+------------------------------------------------------------------------
+WAJIB: Matikan MCB/stopkontak & cabut kabel power PC sebelum pemasangan!
+
+A. Tombol Power Motherboard PWR_SW (Relay 2 & Relay 4) = DRY CONTACT
+   - JANGAN masukkan tegangan AC 220V atau 5V ke terminal COM/NO Relay 2 & 4!
+   - Sambungkan 2 pin PWR_SW motherboard Server 1 ke COM dan NO Relay 2
+     (tidak berpolaritas, boleh paralel dengan kabel tombol casing PC).
+   - Sambungkan 2 pin PWR_SW motherboard Server 2 ke COM dan NO Relay 4.
+
+B. Listrik AC 220V (Relay 1, 3, 5, 6, dan tambahan)
+   - Cari kabel Fasa / Line (L) memakai tespen.
+   - Putus kabel Fasa (L) saja, sambungkan ke terminal COM dan NO relay.
+   - Kabel Netral (N) dan Grounding (PE) langsung ke stopkontak beban.
+   - Gunakan terminal NO (Normally Open) agar posisi aman saat mati lampu = OFF.
+   - Masukkan modul relay AC ke dalam box/enclosure tertutup, pisahkan jarak
+     fisik dari jalur kabel ESP32 dan motherboard, serta gunakan sekering/MCB.
+
+------------------------------------------------------------------------
+7. UJI AKHIR & PEMAKAIAN HARIAN
+------------------------------------------------------------------------
+1. Nyalakan kembali MCB/sumber listrik.
+2. Dari https://iot.zetta3dofficialstore.com:
+   - Klik "Auto-Boot" Server 1 -> Listrik AC ON -> 5 dtk -> PC menyala.
+   - Klik "Auto-Boot" Server 2 -> Listrik AC ON -> 5 dtk -> PC menyala.
+3. Cara mematikan server dengan aman:
+   - Shut down OS server dulu lewat SSH / Remote Desktop.
+   - Setelah PC benar-benar mati, baru matikan "Listrik Utama" di dashboard.
+
+------------------------------------------------------------------------
+8. (OPSIONAL) PROTEKSI GANDA CLOUDFLARE ACCESS
+------------------------------------------------------------------------
+Di Cloudflare Zero Trust -> Access -> Applications -> Add (Self-hosted):
+1. Aplikasi Dashboard:
+   - Domain: iot.zetta3dofficialstore.com
+   - Policy: Allow -> email kamu (OTP / Google login)
+2. Aplikasi Bypass Khusus ESP32 (WAJIB jika Access diaktifkan):
+   - Domain: iot.zetta3dofficialstore.com | Path: /api/device/*
+   - Policy: Bypass -> Everyone
+
+------------------------------------------------------------------------
+9. TROUBLESHOOTING
+------------------------------------------------------------------------
+- Port COM tidak muncul di Windows : Install driver CP210x & cek kabel DATA USB.
+- Stuck "Connecting..." saat upload: Tahan tombol BOOT 2 detik.
+- ESP32 gagal konek Wi-Fi         : Pastikan Wi-Fi 2.4 GHz (bukan 5 GHz).
+- Serial tampil "HTTP -1"          : Cek ROOT_CA_PEM di config.h / jaringan.
+- Serial tampil "HTTP 401"         : DEVICE_TOKEN di config.h beda dgn secret.
+- Relay terbalik (ON jadi OFF)     : Ubah RELAY_ACTIVE_LOW (true <-> false).
+- ESP32 restart saat relay bunyi   : Daya kurang; pakai adaptor 5V >= 2A terpisah.
+- Relay klik tapi PC tidak nyala   : Cek pin PWR_SW motherboard & terminal COM+NO.
+========================================================================
+
+------------------------------------------------------------------------
+10. INSTALL KE HP (PWA) & CARA MEMBUAT FILE .APK ANDROID
+------------------------------------------------------------------------
+Dashboard https://iot.zetta3dofficialstore.com SUDAH mendukung PWA
+(Progressive Web App): manifest, service worker, ikon khusus, dan
+tombol "+ Install App".
+
+A. Langsung Install di HP Android (Chrome):
+   1. Buka https://iot.zetta3dofficialstore.com di Chrome
+   2. Login dengan password dashboard
+   3. Tekan tombol "+ Install App" di kanan atas
+      (atau menu titik tiga -> "Tambahkan ke layar utama" / "Install app")
+   4. Ikon "IoT Zetta" akan muncul di layar utama & berjalan full-screen
+      seperti aplikasi native.
+
+B. Langsung Install di iPhone / iPad (Safari):
+   1. Buka https://iot.zetta3dofficialstore.com di Safari
+   2. Tekan ikon Bagikan (Share) -> "Tambahkan ke Layar Utama"
+   3. Tekan "Tambah".
+
+C. Membuat File .APK Android Asli (via PWABuilder - paling cepat):
+   1. Buka https://www.pwabuilder.com di browser komputer
+   2. Masukkan URL: https://iot.zetta3dofficialstore.com lalu klik "Start"
+   3. Pastikan skor PWA terbaca (manifest, icons, service worker aktif)
+   4. Klik "Package For Stores" -> pilih "Android" -> "Generate Package"
+   5. Ekstrak hasil ZIP -> file .apk bisa langsung dikirim & di-install
+      di HP Android.
+========================================================================
