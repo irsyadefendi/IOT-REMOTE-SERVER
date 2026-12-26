@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "iot-relay-control",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "iot.zetta3dofficialstore.com", "custom_domain": true }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RELAY_HUB",
+        "class_name": "RelayHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RelayHub"]
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  // Jangan taruh secret di sini! Set via CLI:
+  //   npx wrangler secret put DEVICE_TOKEN
+  //   npx wrangler secret put UI_TOKEN
+  "vars": {
+    "HUB_INSTANCE_NAME": "home-main",
+    "PULSE_DEFAULT_MS": "500",
+    "PULSE_FORCE_MS": "5000",
+    "BOOT_DELAY_MS": "5000",
+    "COMMAND_TTL_MS": "30000"
+  }
+}
